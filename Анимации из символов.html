@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Анимации из символов</title>
+<meta name="claude:search" content="Сайт с анимациями, нарисованными только символами вроде * ? : % ; ! @ # $ ^ &amp;. Жёлтый и синий круги сходятся, в пересечении фиолетовый, затем расходятся, поменявшись цветами. Ещё сцены: кольца, волны, орбиты, дождь, спираль, шары. Похоже на ASCII-арт.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0f1a;--fg:#e8e8f0;--dim:#8b8fa8;--line:#2a2e45;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
+body{display:flex;flex-direction:column;overflow:hidden}
+#stage{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+body{font-weight:400}
+#home{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:26px;padding:max(20px,5vw);background:linear-gradient(90deg,rgba(13,15,26,.93) 35%,rgba(13,15,26,.55));overflow:auto}
+h1{margin:0;font-size:clamp(34px,7vw,76px);line-height:1.02;letter-spacing:-.03em;font-weight:700;max-width:11ch}
+#home p{margin:0;max-width:46ch;color:var(--dim);font-size:clamp(14px,2vw,17px);line-height:1.6}
+#menu{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;max-width:980px}
+#menu button{width:100%;min-height:44px;text-align:left;display:flex;flex-direction:column;gap:4px;background:rgba(13,15,26,.7);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font:inherit;cursor:pointer;transition:border-color .2s}
+#menu b{font-size:15px}
+#menu span{font-size:12px;color:var(--dim);line-height:1.45}
+#menu button:hover{border-color:var(--fg)}
+button:focus-visible,#code:focus-visible{outline:2px solid #ffd23f;outline-offset:2px}
+#bar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:10px 12px}
+#bar .t{flex:1;font-size:14px;font-weight:700}
+.btn{min-height:44px;padding:0 14px;background:rgba(13,15,26,.85);color:var(--fg);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;cursor:pointer;transition:border-color .2s}
+.btn:hover{border-color:var(--fg)}
+#panel{position:absolute;left:0;right:0;bottom:0;max-height:58%;display:flex;flex-direction:column;background:rgba(13,15,26,.96);border-top:1px solid var(--line)}
+#panel header{display:flex;align-items:center;gap:12px;padding:10px 12px}
+#status{flex:1;font-size:12px;color:var(--dim)}
+#code{margin:0;padding:0 14px 14px;overflow:auto;font:inherit;font-size:12px;line-height:1.55;tab-size:2;white-space:pre}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas>
+<main id="home"><h1>Анимации из символов</h1><p>Семь живых сцен, нарисованных значками * ? % ! @ #. Выберите сцену, посмотрите её на весь экран и скопируйте готовый код.</p><ul id="menu" aria-label="Список анимаций"></ul></main>
+<div id="bar" hidden><button class="btn" id="back">← Меню</button><div class="t" id="title" aria-live="polite"></div><button class="btn" id="codebtn" aria-expanded="false" aria-controls="panel">Код</button></div>
+<section id="panel" hidden aria-label="Код анимации"><header><button class="btn" id="copy">Скопировать код</button><span id="status" role="status"></span></header><pre id="code" tabindex="0"></pre></section>
+</div>
+<script>
+const SYM='*?:%;"!@#$%^&';
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W=0,H=0,cw=10,ch=20,dpr=1,FS=15;
+function resize(){
+  dpr=window.devicePixelRatio||1;
+  const r=cv.getBoundingClientRect();
+  cv.width=r.width*dpr;cv.height=r.height*dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  FS=r.width<500?12:16;
+  ctx.font='700 '+FS+'px "JetBrains Mono",monospace';
+  cw=ctx.measureText('M').width;ch=Math.round(cw*2);
+  W=Math.floor(r.width/cw);H=Math.floor(r.height/ch);
+}
+const hsl=(h,s,l,a)=>`hsla(${h%360},${s}%,${l}%,${a==null?1:a})`;
+const hash=n=>{n=Math.sin(n*127.1)*43758.5453;return n-Math.floor(n)};
+const YEL='#ffd23f',BLU='#2f8cff',PUR='#b04cff';
+
+const scenes=[
+{name:'Встреча',f(x,y,t){
+  const U=Math.min(W,H*2),cx=W/2,cy=H,px=x,py=y*2;
+  const R=U*0.2*(1+0.04*Math.sin(t*4)),d=U*0.3,T=9,u=(t%T)/T,c=Math.cos(Math.PI*u);
+  const bob=Math.sin(t*3)*1.5,xr=cx-d*c,xl=cx+d*c;
+  const dr=Math.hypot(px-xr,py-cy-bob)/R,dl=Math.hypot(px-xl,py-cy+bob)/R;
+  const meet=Math.max(0,1-Math.abs(c)*1.8);
+  if(dr<1&&dl<1)return dr>0.85||dl>0.85?hsl(285,100,78):hsl(278,100,62+meet*14*Math.sin(t*12));
+  const hr=u<0.5?48:215,hl=u<0.5?215:48;
+  if(dr<1)return dr>0.86?hsl(hr,100,78):dr<0.3?hsl(hr,100,70):hsl(hr,100,58);
+  if(dl<1)return dl>0.86?hsl(hl,100,78):dl<0.3?hsl(hl,100,70):hsl(hl,100,58);
+  if(meet>0&&Math.abs(Math.hypot(px-cx,py-cy)-meet*U*0.5)<1.2)return hsl(280,100,75,meet*0.7);
+  if(hash(x*31+y*17+Math.floor(t*2))>0.987)return hsl(0,0,75,0.5);
+}},
+{name:'Кольца',f(x,y,t){
+  const dx=x-W/2,dy=y*2-H,a=Math.atan2(dy,dx),d0=Math.hypot(dx,dy),d=d0+Math.sin(a*5+t*2)*1.3;
+  if(d0<3+Math.sin(t*5)*1.2)return '#fff6c2';
+  const s=Math.sin(d*0.35-t*3);
+  if(s>0.25)return hsl(190+d*2.5+t*40,90,s>0.92?82:62,Math.max(0.35,1-d0/(W*0.6)));
+  if(hash(x*13+y*7+Math.floor(t*3))>0.992)return hsl(190+d0*2,90,75,0.45);
+}},
+{name:'Волны',f(x,y,t){
+  const hu=[340,48,195];
+  for(let i=0;i<3;i++){
+    const yw=H/2+Math.sin(x*0.12+t*(1.5+i*0.5)+i*2)*H*0.22+Math.sin(x*0.4-t*3)*0.6+(i-1)*H*0.16;
+    const dy=y-yw;
+    if(Math.abs(dy)<1.1)return hsl(hu[i],100,Math.sin(x*0.3-t*4)>0.8?85:65);
+    if(dy>1.1&&dy<4)return hsl(hu[i],100,60,0.32*(1-(dy-1.1)/3));
+    if(dy<-1.1&&dy>-5&&hash(x*13+i*7+Math.floor(t*3))>0.96)return hsl(hu[i],100,82,0.7);
+  }
+}},
+{name:'Орбиты',f(x,y,t){
+  const cx=W/2,cy=H,U=Math.min(W,H*2),px=x,py=y*2;
+  const ds=Math.hypot(px-cx,py-cy),pul=1+0.08*Math.sin(t*3);
+  if(ds<U*0.07*pul)return ds<U*0.04?'#fff6c2':YEL;
+  if(ds<U*0.1*pul&&Math.sin(Math.atan2(py-cy,px-cx)*8+t*2)>0.6)return hsl(45,100,60,0.5);
+  const P=[[0.17,1.6,190],[0.27,1.0,340],[0.37,0.6,100]];
+  for(let i=0;i<3;i++){
+    const [r,sp,hu]=P[i];
+    for(let k=0;k<22;k++){
+      const a=t*sp-k*0.07,ex=cx+Math.cos(a)*r*U*1.2,ey=cy+Math.sin(a)*r*U;
+      if(Math.hypot(px-ex,py-ey)<(k==0?3.2:1.6-k*0.05))return k==0?'#fff':hsl(hu,100,65,1-k/22);
+      if(i==1&&k==0&&Math.hypot(px-(ex+Math.cos(t*5)*6),py-(ey+Math.sin(t*5)*3))<1.4)return hsl(0,0,85);
+    }
+    if(Math.abs(Math.hypot((px-cx)/1.2,py-cy)-r*U)<0.6&&hash(x*7+y)>0.85)return hsl(hu,60,60,0.25);
+  }
+  if(hash(x*53+y*29)>0.985&&Math.sin(t*2+x)>0)return hsl(0,0,80,0.5);
+}},
+{name:'Дождь',f(x,y,t){
+  const sp=4+hash(x)*9,off=hash(x+9)*(H+14),tail=6+hash(x+3)*10;
+  const head=(t*sp+off)%(H+tail+4),k=head-y,hu=hash(x+5)>0.85?185:135;
+  if(k>=0&&k<tail)return k<1?'#eaffea':hsl(hu,90,55,(1-k/tail)*(0.65+0.35*hash(x*7+y*3+Math.floor(t*10))));
+  if(y>=H-2&&head>H&&head<H+3.5)return hsl(hu,90,70,0.55);
+  if(hash(x*17+y*31+Math.floor(t*4))>0.995)return hsl(135,80,50,0.25);
+}},
+{name:'Спираль',f(x,y,t){
+  const dx=x-W/2,dy=y*2-H,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx),far=Math.max(0.3,1-d/(Math.min(W,H*2)*0.8));
+  if(d<2.5+Math.sin(t*6))return '#fff';
+  const s=Math.sin(a*3+d*0.25-t*2.5);
+  if(s>0.3)return hsl(a*57.3+t*60,90,s>0.92?82:60,far);
+  if(Math.sin(a*5-d*0.3+t*3)>0.88)return hsl(a*57.3+t*60+180,90,70,far*0.6);
+  if(hash(x*19+y*11+Math.floor(t*3))>0.99)return hsl(0,0,80,0.4);
+}},
+{name:'Шары',f(x,y,t){
+  const U=Math.min(W,H*2),px=x,py=y*2,cx=W/2,cy=H;
+  const B=[[1.1,0.8,0,340],[0.7,1.3,2,195],[1.5,0.9,4,30]],r=U*0.14;
+  let n=0,hu,gl=false,tr;
+  for(const [fx,fy,ph,h] of B){
+    for(let k=0;k<7;k++){
+      const tt=t-k*0.05,bx=cx+Math.sin(tt*fx+ph)*(W*0.33),by=cy+Math.cos(tt*fy+ph)*(H*0.7);
+      const dd=Math.hypot(px-bx,py-by);
+      if(k==0){
+        if(dd<r){n++;hu=h;if(Math.hypot(px-bx+r*0.4,py-by+r*0.4)<r*0.22)gl=true}
+      }else if(dd<r*(1-k*0.1)&&tr==null)tr=[h,0.4*(1-k/7)];
+    }
+  }
+  if(n>1)return hsl(0,0,70+30*Math.sin(t*20));
+  if(n)return gl?'#ffffff':hsl(hu,100,62);
+  if(tr)return hsl(tr[0],100,60,tr[1]);
+  if(hash(x*41+y*23+Math.floor(t*2))>0.99)return hsl(0,0,75,0.35);
+}}
+];
+
+let cur=0,auto=true,last=performance.now(),st=0;
+const DESC=['Два круга сходятся, смешиваются и меняются цветами','Расходящиеся цветные кольца','Три волны бегут через экран','Планеты с хвостами летят вокруг солнца','Зелёный дождь из символов','Вращающийся цветной вихрь','Три шара сталкиваются и вспыхивают белым'];
+const $=id=>document.getElementById(id);
+const home=$('home'),bar=$('bar'),menu=$('menu'),panel=$('panel'),codeEl=$('code'),status=$('status');
+function snippet(i){
+  return `<!DOCTYPE html>
+<html><body style="margin:0;background:#0d0f1a">
+<canvas id="c" style="display:block;width:100vw;height:100vh"></canvas>
+<script>
+const SYM='*?:%;"!@#$%^&';
+const YEL='#ffd23f',BLU='#2f8cff',PUR='#b04cff';
+const hsl=(h,s,l,a)=>'hsla('+(h%360)+','+s+'%,'+l+'%,'+(a==null?1:a)+')';
+const hash=n=>{n=Math.sin(n*127.1)*43758.5453;return n-Math.floor(n)};
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,cw,ch,FS=16;
+function resize(){
+  const d=devicePixelRatio||1;
+  cv.width=innerWidth*d;cv.height=innerHeight*d;
+  ctx.setTransform(d,0,0,d,0,0);
+  ctx.font='700 '+FS+'px monospace';
+  cw=ctx.measureText('M').width;ch=Math.round(cw*2);
+  W=Math.floor(innerWidth/cw);H=Math.floor(innerHeight/ch);
+}
+addEventListener('resize',resize);resize();
+
+// Сцена: «${scenes[i].name}». Верните цвет клетки или ничего.
+${'function scene'+scenes[i].f.toString().slice(1)}
+
+function frame(now){
+  const t=now/1000,fl=Math.floor(now/180);
+  ctx.clearRect(0,0,cv.width,cv.height);ctx.textBaseline='top';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const c=scene(x,y,t);if(!c)continue;
+    ctx.fillStyle=c;
+    ctx.fillText(SYM[(x*7+y*13+((x^y)&7)+fl)%SYM.length],x*cw,y*ch);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+<\/script>
+</body></html>
+`;
+}
+function pick(i){cur=i;st=0;$('title').textContent=scenes[i].name;codeEl.textContent=snippet(i)}
+scenes.forEach((s,i)=>{
+  const li=document.createElement('li'),b=document.createElement('button');
+  b.innerHTML='<b></b><span></span>';
+  b.firstChild.textContent=s.name;b.lastChild.textContent=DESC[i];
+  b.onmouseenter=b.onfocus=()=>{if(!home.hidden)pick(i)};
+  b.onclick=()=>showScene(i);
+  li.appendChild(b);menu.appendChild(li);
+});
+function showScene(i){pick(i);auto=false;home.hidden=true;bar.hidden=false;$('back').focus()}
+function toMenu(){
+  auto=true;st=0;home.hidden=false;bar.hidden=true;panel.hidden=true;
+  $('codebtn').setAttribute('aria-expanded','false');status.textContent='';
+  menu.children[cur].firstChild.focus();
+}
+$('back').onclick=toMenu;
+$('codebtn').onclick=()=>{
+  panel.hidden=!panel.hidden;
+  $('codebtn').setAttribute('aria-expanded',String(!panel.hidden));
+  status.textContent='';
+};
+$('copy').onclick=async()=>{
+  let ok=false;
+  try{await navigator.clipboard.writeText(codeEl.textContent);ok=true}
+  catch(e){
+    const r=document.createRange();r.selectNodeContents(codeEl);
+    const s=getSelection();s.removeAllRanges();s.addRange(r);
+    try{ok=document.execCommand('copy')}catch(e2){}
+  }
+  status.textContent=ok?'Код скопирован. Сохраните его как .html и откройте в браузере.':'Не удалось скопировать. Код выделен, нажмите Ctrl+C.';
+};
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(now){
+  const dt=(now-last)/1000;last=now;st+=dt;
+  if(auto&&st>14)pick((cur+1)%scenes.length);
+  const t=still?2:st;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.textBaseline='top';
+  const ox=(cv.width/dpr-W*cw)/2,oy=(cv.height/dpr-H*ch)/2,f=scenes[cur].f;
+  const fl=Math.floor(now/180);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const c=f(x,y,t);
+    if(!c)continue;
+    ctx.fillStyle=c;
+    ctx.fillText(SYM[(x*7+y*13+((x^y)&7)+fl)%SYM.length],ox+x*cw,oy+y*ch+(ch-FS)/2);
+  }
+  requestAnimationFrame(frame);
+}
+addEventListener('resize',resize);
+(document.fonts&&document.fonts.load('700 16px "JetBrains Mono"')||Promise.resolve()).catch(()=>{}).then(()=>{
+  resize();pick(0);requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
